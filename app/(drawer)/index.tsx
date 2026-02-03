@@ -1,7 +1,10 @@
 import { DrawerActions, useNavigation } from '@react-navigation/native'
 import { useRouter } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons'
+import StoriesRow from '../../components/StoriesRow'
 import {
+  Animated,
   FlatList,
   Image,
   Pressable,
@@ -65,19 +68,23 @@ function StoryItem({
   return (
     <Pressable onPress={onPress} style={styles.storyItem}>
       <View style={styles.storyAvatarWrap}>
-        {ring ? <View style={styles.storyRing} /> : null}
+        {ring ? (
+          <View style={styles.storyRing}>
+            <View style={styles.storyRingInner} />
+          </View>
+        ) : null}
 
         <Image source={{ uri: imageUri }} style={styles.storyAvatar} />
 
         {showPlus ? (
           <View style={styles.storyPlus}>
-            <Text style={styles.storyPlusText}>+</Text>
+            <Ionicons name="add" size={16} color="#07202f" />
           </View>
         ) : null}
 
         {verified ? (
           <View style={styles.verifiedDot}>
-            <Text style={styles.verifiedDotText}>✓</Text>
+            <Ionicons name="checkmark-circle" size={14} color="#07202f" />
           </View>
         ) : null}
       </View>
@@ -100,6 +107,16 @@ export default function UsersScreen() {
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [rows, setRows] = useState<ChatRow[]>([])
   const [errText, setErrText] = useState('')
+
+  const fabAnim = useRef(new Animated.Value(1)).current
+  const lastScrollY = useRef(0)
+
+  const showFab = () => {
+    Animated.timing(fabAnim, { toValue: 1, duration: 180, useNativeDriver: true }).start()
+  }
+  const hideFab = () => {
+    Animated.timing(fabAnim, { toValue: 0, duration: 180, useNativeDriver: true }).start()
+  }
 
   // session (nếu mất session -> về /)
   useEffect(() => {
@@ -272,14 +289,14 @@ useEffect(() => {
           onPress={() => navigation.dispatch(DrawerActions.openDrawer())}
           style={styles.headerIcon}
         >
-          <Text style={styles.headerIconText}>☰</Text>
+          <Ionicons name="menu" size={26} color="#fff" />
         </Pressable>
 
 
         <Text style={styles.headerTitle}>Telegram</Text>
 
         <Pressable onPress={() => alert('Search (làm sau)')} style={styles.headerIcon}>
-          <Text style={styles.headerIconText}>⌕</Text>
+          <Ionicons name="search" size={24} color="#fff" />
         </Pressable>
       </View>
 
@@ -322,13 +339,21 @@ useEffect(() => {
 
       <FlatList
         data={rows}
+        onScroll={(e) => {
+          const y = e.nativeEvent.contentOffset.y
+          const dy = y - lastScrollY.current
+          if (dy > 10) hideFab()
+          if (dy < -10) showFab()
+          lastScrollY.current = y
+        }}
+        scrollEventThrottle={16}
         keyExtractor={(r) => r.other.id}
         contentContainerStyle={{ paddingBottom: 110 }}
         ItemSeparatorComponent={() => <View style={styles.sep} />}
         renderItem={({ item }) => {
           const name = item.other.username || item.other.email || 'User'
           return (
-            <Pressable style={styles.row} onPress={() => openChat(item)}>
+            <Pressable style={styles.row} android_ripple={{ color: 'rgba(255,255,255,0.08)' }} onPress={() => openChat(item)}>
               <Image
                 source={{ uri: item.other.avatar_url || `https://i.pravatar.cc/100?u=${item.other.id}` }}
                 style={styles.avatar}
@@ -368,31 +393,42 @@ useEffect(() => {
       />
 
       {/* FAB */}
-      <Pressable
+      <Animated.View
+        style={{
+          transform: [
+            {
+              translateY: fabAnim.interpolate({ inputRange: [0, 1], outputRange: [80, 0] }),
+            },
+          ],
+          opacity: fabAnim,
+        }}
+      >
+        <Pressable
         onPress={() => router.push('/new-message')}
         style={[styles.fab, { bottom: 20 + insets.bottom }]}
       >
-        <Text style={styles.fabIcon}>✎</Text>
+        <MaterialCommunityIcons name="pencil" size={24} color="#0b141a" />
       </Pressable>
+      </Animated.View>
     </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#0b141a' },
+  root: { flex: 1, backgroundColor: '#0f1b24' },
 
   header: {
     height: 56,
     paddingHorizontal: 10,
-    backgroundColor: 'rgba(16, 34, 45, 0.88)',
+    backgroundColor: '#1b2a36',
     flexDirection: 'row',
     alignItems: 'center',
   },
   headerTitle: {
     flex: 1,
     color: '#fff',
-    fontSize: 22,
-    fontWeight: '800',
+    fontSize: 20,
+    fontWeight: '700',
     textAlign: 'left',
     paddingLeft: 6,
   },
@@ -403,31 +439,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerIconText: {
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: '400',
-  },
 
   storiesWrap: {
-    paddingTop: 10,
-    paddingBottom: 12,
-    backgroundColor: 'rgba(16, 34, 45, 0.40)',
+    paddingTop: 8,
+    paddingBottom: 10,
+    backgroundColor: '#1b2a36',
   },
   storiesContent: {
     paddingHorizontal: 12,
-    gap: 16,
+    gap: 14,
     alignItems: 'center',
   },
   storyItem: { width: 78, alignItems: 'center', gap: 8 },
-  storyAvatarWrap: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
+  storyAvatarWrap: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center' },
   storyRing: {
     position: 'absolute',
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    borderWidth: 3,
-    borderColor: '#3ddc84',
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 2.5,
+    borderColor: '#2ecb71',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storyRingInner: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#1b2a36',
   },
   storyAvatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#22303c' },
   storyPlus: {
@@ -441,10 +480,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: '#0b141a',
+    borderColor: '#1b2a36',
   },
   storyPlusText: { color: '#07202f', fontWeight: '900', fontSize: 14, marginTop: -1 },
-  storyTitle: { color: '#fff', fontSize: 12, opacity: 0.9 },
+  storyTitle: { color: 'rgba(255,255,255,0.86)', fontSize: 12 },
 
   verifiedDot: {
     position: 'absolute',
@@ -457,17 +496,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: '#0b141a',
+    borderColor: '#1b2a36',
   },
   verifiedDotText: { color: '#07202f', fontWeight: '900', fontSize: 11, marginTop: -1 },
 
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 12 },
-  sep: { height: 1, backgroundColor: 'rgba(255,255,255,0.06)', marginLeft: 70 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    gap: 12,
+    backgroundColor: '#0f1b24',
+  },
+  sep: { height: 1, backgroundColor: 'rgba(255,255,255,0.06)', marginLeft: 82 },
 
-  avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#22303c' },
+  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#22303c' },
 
   rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  rowTitle: { color: '#fff', fontSize: 17, fontWeight: '800', flex: 1, minWidth: 0 },
+  rowTitle: { color: '#fff', fontSize: 17, fontWeight: '700', flex: 1, minWidth: 0 },
   rowTime: { color: 'rgba(255,255,255,0.45)', fontSize: 12 },
 
   rowBottom: { flexDirection: 'row', alignItems: 'center', marginTop: 3, gap: 10 },
@@ -493,6 +539,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#5cb6ff',
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
   },
-  fabIcon: { color: '#07202f', fontSize: 20, fontWeight: '900' },
 })
